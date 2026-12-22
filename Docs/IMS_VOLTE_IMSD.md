@@ -87,9 +87,29 @@ TS 23.003 (`<IMSI>@ims.mnc<MNC>.mcc<MCC>.3gppnetwork.org`) to register. **Then s
 `uci set ufivoice.main.ims_trunk=0`, run `ufi-voice-asterisk-apply`, restart Asterisk; stop and disable `imsd`
 and `imsd-bearer`. Calls then use the mobile network through `ufi-voiced` as before.
 
+## SMS over IMS
+
+Receiving worked with the identity fix above. Sending needs two more things.
+
+**The SMS gateway.** imsd answers `503 no SMS gateway: unknown operator, not on the SIM and not configured` until it
+knows where to send the message. A USIM-only SIM carries no PSI for it, and the operator is not in imsd's built-in
+table. TS 24.341 says to build it from the SMSC number of the SIM (imsd logs it as `SIM: SMSC ...`):
+
+    uci set imsd.sms.sms_psi='sip:+<SMSC number>@<ims domain>;user=phone'
+    uci commit imsd; /etc/init.d/imsd restart
+
+On Mobiuz this was accepted at once (`RP-ACK from the network ... MO SMS accepted by the SMSC`).
+
+**Linphone Desktop 6** sends chat as `message/cpim` with `Content-Encoding: deflate`, which Asterisk refuses with
+`415`, so the message never reaches the dialplan. Close Linphone, then in `linphonerc` set `use_cpim=0` and
+`cpim_in_basic_chat_rooms_enabled=0` (both account sections) and `[sip] handle_content_encoding=none`; Linphone
+rewrites the file when it quits. The delivery notifications it still sends (`message/imdn+xml`) get a harmless 415.
+Messages typed on a phone take the `[ufi-sms-out]` context of the generated dialplan, which passes only digits and `+`
+of the number on to imsd.
+
 ## Not verified yet
 
-Incoming VoLTE calls, SMS over IMS (first attempts were rejected with the same identity problem), audio quality in
+Incoming VoLTE calls, audio quality in
 both directions on a real handset, and behaviour with the operator's other cells. Modem firmware from other boards
 does not boot here (`rflte_msm.c: Unable to get rx rsb data`): the RF calibration in `modemst`/`fsg` belongs to the
 original image.
