@@ -169,6 +169,7 @@ bind=0.0.0.0:5060
 [phone](!)
 type=endpoint
 context=ufi-phones
+message_context=ufi-sms-out
 disallow=all
 allow=ulaw,alaw
 direct_media=no
@@ -396,6 +397,14 @@ EOT
 		config_load ufivoice
 		config_foreach gen_sms_send phone
 		echo ' same => n,Hangup()'
+		cat <<'EOT'
+
+; SMS typed on a phone (Linphone): out through imsd, which sends it over IMS. Only digits and + are kept of the number.
+[ufi-sms-out]
+exten => _.,1,Set(UFI_TO=${FILTER(0-9+,${EXTEN})})
+ same => n,MessageSend(pjsip:imsd/sip:${UFI_TO}@127.0.0.1:5070)
+ same => n,Hangup()
+EOT
 	fi
 } > /etc/asterisk/extensions.conf
 
