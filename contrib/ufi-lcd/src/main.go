@@ -30,6 +30,8 @@ import (
 const (
 	backlight = "/sys/class/backlight/backlight-lcd/"
 	holdShow  = 700 * time.Millisecond
+	doubleGap = 320 * time.Millisecond // two short presses within this: previous dashboard
+	smsShow   = 25 * time.Second       // how long a new message stays on the screen
 	holdOff   = 3 * time.Second
 )
 
@@ -43,7 +45,7 @@ var cfg struct {
 	lat, lon   float64
 }
 
-var pageNames = map[string]int{"clock": 0, "network": 1, "address": 2, "system": 3, "wifi": 4, "air": lcdAQIPage, "cell": lcdCellPage, "signal": lcdSignalPage}
+var pageNames = map[string]int{"clock": 0, "network": 1, "address": 2, "system": 3, "wifi": 4, "air": lcdAQIPage, "cell": lcdCellPage, "signal": lcdSignalPage, "phone": lcdPhonePage}
 
 func parsePages(s string) []int {
 	var out []int
@@ -232,6 +234,9 @@ type ui struct {
 	pressWoke bool
 	overlay   bool // a call is on the screen: a short press puts it away instead of paging
 	dismissed bool
+	pending   time.Time // a short press waits here: a second one within doubleGap means "back"
+	smsOn     bool      // the new-message pop-up is on the screen: a short press closes it
+	smsGone   bool
 }
 
 func (u *ui) wake(now time.Time) { u.awake, u.lastPress = true, now }
@@ -244,14 +249,28 @@ func (u *ui) key(down bool, now time.Time, pages int) {
 		return
 	}
 	if !u.holdSince.IsZero() && now.Sub(u.holdSince) < holdShow && !u.pressWoke {
-		if u.overlay {
+		switch {
+		case u.overlay:
 			u.dismissed = true
-		} else {
-			u.idx = (u.idx + 1) % pages
+		case u.smsOn:
+			u.smsGone = true
+		case !u.pending.IsZero() && now.Sub(u.pending) < doubleGap:
+			u.idx = (u.idx + pages - 1) % pages // second press: back
+			u.pending = time.Time{}
+		default:
+			u.pending = now // next dashboard, unless a second press follows
 		}
 	}
 	u.holdSince = time.Time{}
 	u.wake(now)
+}
+
+// settle turns a short press that nobody followed into "next dashboard".
+func (u *ui) settle(now time.Time, pages int) {
+	if !u.pending.IsZero() && now.Sub(u.pending) >= doubleGap {
+		u.idx = (u.idx + 1) % pages
+		u.pending = time.Time{}
+	}
 }
 
 func (u *ui) tick(now time.Time, sleep time.Duration) (held time.Duration) {
@@ -294,6 +313,7 @@ func main() {
 	time.Sleep(300 * time.Millisecond)
 	keys := make(chan bool, 8)
 	go powerKey(keys)
+	go smsLoop()
 	go modemLoop()
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, syscall.SIGTERM, syscall.SIGINT)
@@ -307,10 +327,18 @@ func main() {
 	var usbAt, zoneAt time.Time
 	zone := time.UTC
 	callKey := ""
+	seenSMS, smsReady := map[string]bool{}, false
+	var toast sms
+	var toastAt, smsAt time.Time
 	tick := time.NewTicker(200 * time.Millisecond)
 	log.Printf("started: %dx%d, %d dashboards, sleep %v", scr.w, scr.h, len(cfg.pages), cfg.sleep)
 	for {
+		var pendC <-chan time.Time
+		if !u.pending.IsZero() {
+			pendC = time.After(max(doubleGap-time.Since(u.pending), time.Millisecond))
+		}
 		select {
+		case <-pendC:
 		case <-stop:
 			light(true) // leave a lit screen for whatever comes next
 			return
@@ -319,6 +347,25 @@ func main() {
 		case <-tick.C:
 		}
 		now := time.Now()
+		u.settle(now, len(cfg.pages))
+		if now.Sub(smsAt) >= time.Second { // a message that arrives while the panel runs pops up; the old ones do not
+			smsAt = now
+			msgs := readSMS(smsKeep)
+			for i := len(msgs) - 1; i >= 0; i-- {
+				if !seenSMS[msgs[i].ID] {
+					seenSMS[msgs[i].ID] = true
+					if smsReady {
+						toast, toastAt, u.smsGone = msgs[i], now, false
+						u.wake(now)
+					}
+				}
+			}
+			smsReady = true
+		}
+		u.smsOn = toast.ID != "" && !u.smsGone && now.Sub(toastAt) < smsShow
+		if u.smsOn {
+			u.lastPress = now // stay lit while it is shown
+		}
 		if now.Sub(usbAt) >= time.Second { // plugging the charger in or out wakes the screen
 			usbAt = now
 			_, _, on := battery()
@@ -368,6 +415,8 @@ func main() {
 			img = lcdRenderPowerOff(float64(held-holdShow)/float64(holdOff-holdShow), title, scr.w, scr.h)
 		case u.overlay:
 			img, shownPage = renderCall(call, now, scr.w, scr.h), -1
+		case u.smsOn:
+			img, shownPage = renderSMS(toast, now.In(zone), scr.w, scr.h), -1
 		default:
 			page := cfg.pages[u.idx]
 			if page != shownPage || now.Sub(dataAt) >= time.Second {

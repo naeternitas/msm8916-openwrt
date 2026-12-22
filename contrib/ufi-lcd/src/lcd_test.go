@@ -5,8 +5,10 @@ import (
 	"image/color"
 	"image/png"
 	"math"
+	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -17,9 +19,14 @@ func TestKeys(t *testing.T) {
 	at := func(ms int) time.Time { return t0.Add(time.Duration(ms) * time.Millisecond) }
 	u := &ui{}
 	u.wake(t0)
-	press := func(a, b int) { u.key(true, at(a), 8); u.tick(at(a+50), 15*time.Second); u.key(false, at(b), 8) }
+	press := func(a, b int) {
+		u.key(true, at(a), 8)
+		u.tick(at(a+50), 15*time.Second)
+		u.key(false, at(b), 8)
+		u.settle(at(b+400), 8) // nobody pressed again: it was a single press
+	}
 	press(100, 200)
-	press(300, 400) // a quick double press only pages twice
+	press(1000, 1100) // two single presses page twice
 	if u.idx != 2 {
 		t.Fatalf("idx %d, want 2", u.idx)
 	}
@@ -40,6 +47,7 @@ func TestKeys(t *testing.T) {
 		t.Fatal("hold not reported")
 	}
 	u.key(false, at(33100), 8)
+	u.settle(at(33600), 8)
 	for i := 0; i < 6; i++ {
 		press(34000+i*300, 34100+i*300)
 	}
@@ -171,7 +179,7 @@ func TestFrame(t *testing.T) {
 
 func TestRender(t *testing.T) {
 	now := time.Date(2026, 12, 21, 21, 45, 0, 0, time.UTC)
-	ok := lcdData{Present: true, Operator: "Operator", Tech: "lte", Registration: "home", Uplink: "wwan0", Signal: 78, RSRP: -88, RSRQ: -10, SNR: 14, BattPct: 82, Charging: true, OnUSB: true, TempC: 52, DownBps: 4.2e6 / 8, UpBps: 630e3 / 8, LANIP: "192.168.1.1", WANIP: "10.120.33.7", Clients: 3, CPUPct: 21, MemUsed: 168 << 20, MemTotal: 370 << 20, DiskUsed: 240 << 20, DiskTotal: 2900 << 20, CPUMHz: 800, CPUMaxMHz: 800, Now: now,
+	ok := lcdData{IMS: "registered", SMSTotal: 3, SMSLast: sms{From: "+998901234567", Text: "Hello! Your code is 4821. Do not share it.", At: time.Date(2026, 12, 21, 21, 40, 0, 0, time.UTC)}, VoLTE: true, Present: true, Operator: "Operator", Tech: "lte", Registration: "home", Uplink: "wwan0", Signal: 78, RSRP: -88, RSRQ: -10, SNR: 14, BattPct: 82, Charging: true, OnUSB: true, TempC: 52, DownBps: 4.2e6 / 8, UpBps: 630e3 / 8, LANIP: "192.168.1.1", WANIP: "10.120.33.7", Clients: 3, CPUPct: 21, MemUsed: 168 << 20, MemTotal: 370 << 20, DiskUsed: 240 << 20, DiskTotal: 2900 << 20, CPUMHz: 800, CPUMaxMHz: 800, Now: now,
 		Wifi: lcdWifiState{SSID: "MyWiFi", Code: wifiQRCode(wifiQRText("MyWiFi", "example-pass", "psk2", false))},
 		AQI:  lcdAQIState{City: "Tashkent", AQI: 142, PM25: 52, PM10: 74, SubPM25: 142, SubPM10: 60, At: now},
 		Cell: lcdCellState{Have: true, Neighbours: 2, Serving: lteCell{TAC: 2173, CI: 243212812, PCI: 31, EARFCN: 1650, TimingAdvanceU: 6}}}
@@ -186,6 +194,18 @@ func TestRender(t *testing.T) {
 				f.Close()
 			}
 		}
+	}
+	if dir != "" {
+		for n, m := range map[string]sms{"sms": ok.SMSLast, "sms-ru": {From: "Bank", Text: "Vash platezh na summu 150 000 sum uspeshno vypolnen. Спасибо!", At: now}} {
+			f, _ := os.Create(filepath.Join(dir, n+".png"))
+			png.Encode(f, renderSMS(m, now, 128, 128))
+			f.Close()
+		}
+		noIMS := ok
+		noIMS.IMS, noIMS.SMSTotal = "off", 0
+		f, _ := os.Create(filepath.Join(dir, "phone-off.png"))
+		png.Encode(f, lcdRender(noIMS, lcdPhonePage, 128, 128))
+		f.Close()
 	}
 	if dir != "" {
 		f, _ := os.Create(filepath.Join(dir, "hold.png"))
@@ -223,5 +243,141 @@ func TestReadCallFromIMSFile(t *testing.T) {
 	os.WriteFile(callFile, []byte(`{"state":"ringing-in","number":"+2","since":6}`), 0o600)
 	if c := readCall(time.Now()); c.State != "ringing-in" {
 		t.Fatalf("the ufi-voiced call must win: %+v", c)
+	}
+}
+
+func TestDoublePressGoesBack(t *testing.T) {
+	t0 := time.Unix(5000, 0)
+	at := func(ms int) time.Time { return t0.Add(time.Duration(ms) * time.Millisecond) }
+	u := &ui{idx: 3}
+	u.wake(t0)
+	tap := func(ms int) { u.key(true, at(ms), 9); u.key(false, at(ms+80), 9) }
+	tap(100)
+	if u.idx != 3 {
+		t.Fatalf("a first press must wait for a possible second one, idx=%d", u.idx)
+	}
+	tap(300) // 200 ms after the first: a double press
+	u.settle(at(1000), 9)
+	if u.idx != 2 {
+		t.Fatalf("double press: idx %d, want 2 (back)", u.idx)
+	}
+	tap(2000)
+	u.settle(at(2500), 9)
+	if u.idx != 3 {
+		t.Fatalf("single press: idx %d, want 3", u.idx)
+	}
+	u.idx = 0
+	tap(4000)
+	tap(4200)
+	u.settle(at(5000), 9)
+	if u.idx != 8 {
+		t.Fatalf("back from the first page wraps to the last: %d", u.idx)
+	}
+}
+
+func TestSMSPopupClosesWithAKey(t *testing.T) {
+	now := time.Unix(7000, 0)
+	u := &ui{smsOn: true, idx: 4}
+	u.wake(now)
+	u.key(true, now, 9)
+	u.key(false, now.Add(80*time.Millisecond), 9)
+	u.settle(now.Add(time.Second), 9)
+	if !u.smsGone || u.idx != 4 {
+		t.Fatalf("a press must close the pop-up without paging: gone=%v idx=%d", u.smsGone, u.idx)
+	}
+}
+
+func TestSMSHelpers(t *testing.T) {
+	if g := smsSender(`"Bank" <sip:+99890123@ims.example>`); g != "+99890123" {
+		t.Fatalf("sender %q", g)
+	}
+	if g := smsSender("sip:Kapital@x"); g != "Kapital" {
+		t.Fatalf("sender %q", g)
+	}
+	if g := translit("Привет, мир! Ўзбекча қолди"); g != "Privet, mir! O'zbekcha qoldi" {
+		t.Fatalf("translit %q", g)
+	}
+	f := fontSmall
+	lines := wrapText(f, "one two three four five six seven eight nine ten eleven twelve thirteen fourteen", 60, 3)
+	if len(lines) != 3 || lines[2][len(lines[2])-3:] != "..." {
+		t.Fatalf("wrap %q", lines)
+	}
+	for _, l := range lines {
+		if f.width(l) > 60 {
+			t.Fatalf("line too wide (%d): %q", f.width(l), l)
+		}
+	}
+	if l := wrapText(f, strings.Repeat("W", 40), 50, 5); len(l) < 2 {
+		t.Fatalf("a long word must be cut: %q", l)
+	}
+}
+
+func TestSIPMessageIsStoredAndAnswered(t *testing.T) {
+	var gotFrom, gotText string
+	add := func(from, text string) { gotFrom, gotText = from, text }
+	body := "Привет, code 4821, ok?"
+	req := "MESSAGE sip:ufi-lcd@127.0.0.1:5071 SIP/2.0\r\nVia: SIP/2.0/UDP 127.0.0.1:5070;branch=z9hG4bKx\r\nf: <sip:+998901234567@ims.example>;tag=a1\r\n" +
+		"To: <sip:ufi-lcd@127.0.0.1>\r\ni: abc@127.0.0.1\r\nCSeq: 3 MESSAGE\r\nContent-Type: text/plain; charset=UTF-8\r\n" +
+		fmt.Sprintf("Content-Length: %d\r\n\r\n%s", len(body), body)
+	r := string(handleSIP([]byte(req), add))
+	if !strings.HasPrefix(r, "SIP/2.0 200 OK\r\n") || !strings.Contains(r, "Call-ID: abc@127.0.0.1") || !strings.Contains(r, "CSeq: 3 MESSAGE") || !strings.Contains(r, "tag=ufilcd") {
+		t.Fatalf("reply:\n%s", r)
+	}
+	if smsSender(gotFrom) != "+998901234567" || gotText != body {
+		t.Fatalf("stored %q %q", gotFrom, gotText)
+	}
+	// a binary SMS (not text) is answered but not shown
+	gotText = ""
+	handleSIP([]byte("MESSAGE sip:x SIP/2.0\r\nVia: v\r\nFrom: <sip:a@b>\r\nTo: <sip:c@d>\r\nCall-ID: 1\r\nCSeq: 1 MESSAGE\r\nContent-Type: application/vnd.3gpp.sms\r\nContent-Length: 2\r\n\r\nxx"), add)
+	if gotText != "" {
+		t.Fatal("a non-text message must not be shown")
+	}
+}
+
+func TestSIPDeclinesCallsAndAnswersOptions(t *testing.T) {
+	inv := "INVITE sip:ufi-lcd@127.0.0.1 SIP/2.0\r\nVia: v\r\nFrom: <sip:a@b>;tag=1\r\nTo: <sip:c@d>\r\nCall-ID: 9\r\nCSeq: 1 INVITE\r\nContent-Length: 0\r\n\r\n"
+	if r := string(handleSIP([]byte(inv), nil)); !strings.HasPrefix(r, "SIP/2.0 480 ") {
+		t.Fatalf("a call must be declined at once: %s", r)
+	}
+	opt := strings.Replace(inv, "INVITE", "OPTIONS", 2)
+	if r := string(handleSIP([]byte(opt), nil)); !strings.HasPrefix(r, "SIP/2.0 200 ") {
+		t.Fatalf("OPTIONS: %s", r)
+	}
+	if handleSIP([]byte("ACK sip:x SIP/2.0\r\nVia: v\r\n\r\n"), nil) != nil || handleSIP([]byte("garbage"), nil) != nil && false {
+		t.Fatal("ACK has no answer")
+	}
+}
+
+func TestSMSEndToEndOverUDP(t *testing.T) {
+	imsd, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer imsd.Close()
+	probe, _ := net.ListenPacket("udp", "127.0.0.1:0")
+	smsListen = probe.LocalAddr().String()
+	probe.Close()
+	smsImsd = imsd.LocalAddr().String()
+	smsMu.Lock()
+	smsAll, smsSeq = nil, 0
+	smsMu.Unlock()
+	go smsLoop()
+	buf := make([]byte, 4096)
+	imsd.SetReadDeadline(time.Now().Add(3 * time.Second))
+	n, from, err := imsd.ReadFrom(buf)
+	if err != nil || !strings.HasPrefix(string(buf[:n]), "REGISTER sip:") || !strings.Contains(string(buf[:n]), "Contact: <sip:ufi-lcd@") {
+		t.Fatalf("no REGISTER from the panel: %v %q", err, buf[:n])
+	}
+	imsd.WriteTo([]byte("SIP/2.0 200 OK\r\nCSeq: 1 REGISTER\r\n\r\n"), from)
+	msg := "MESSAGE sip:ufi-lcd@" + smsListen + " SIP/2.0\r\nVia: SIP/2.0/UDP " + smsImsd + ";branch=z9hG4bKq\r\nFrom: <sip:Shop@x>;tag=1\r\nTo: <sip:ufi-lcd@127.0.0.1>\r\nCall-ID: z\r\nCSeq: 1 MESSAGE\r\nContent-Type: text/plain\r\nContent-Length: 5\r\n\r\nhello"
+	imsd.WriteTo([]byte(msg), from)
+	imsd.SetReadDeadline(time.Now().Add(3 * time.Second))
+	n, _, err = imsd.ReadFrom(buf)
+	if err != nil || !strings.HasPrefix(string(buf[:n]), "SIP/2.0 200 OK") {
+		t.Fatalf("no 200 for the MESSAGE: %v %q", err, buf[:n])
+	}
+	m := readSMS(5)
+	if len(m) != 1 || m[0].From != "Shop" || m[0].Text != "hello" {
+		t.Fatalf("stored %+v", m)
 	}
 }

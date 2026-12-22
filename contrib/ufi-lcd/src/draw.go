@@ -38,7 +38,7 @@ var (
 )
 
 const (
-	lcdPages      = 8
+	lcdPages      = 9
 	lcdAQIPage    = 5
 	lcdCellPage   = 6
 	lcdSignalPage = 7
@@ -515,6 +515,10 @@ func lcdRender(d lcdData, page, w, h int) *image.RGBA {
 				}
 			}
 		}
+	}
+	if page == lcdPhonePage {
+		c.topBar(d, w)
+		c.phonePage(d, w)
 	}
 	if page == lcdAQIPage {
 		c.aqiPage(d.AQI, w)

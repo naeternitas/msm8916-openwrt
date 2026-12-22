@@ -59,7 +59,10 @@ type lcdData struct {
 	Signal                                      int
 	RSRP, RSRQ, SNR                             float64
 	BattPct                                     int
-	VoLTE                                       bool // registered on IMS through imsd
+	VoLTE                                       bool   // registered on IMS through imsd
+	IMS                                         string // "registered", "searching" or "off" (imsd)
+	SMSTotal                                    int
+	SMSLast                                     sms
 	Charging, OnUSB                             bool
 	TempC                                       float64
 	DownBps, UpBps                              float64
@@ -473,7 +476,7 @@ func collect(page int) lcdData {
 	modemMu.Lock()
 	m := modemCur
 	modemMu.Unlock()
-	d := lcdData{VoLTE: readVoLTE(), Present: m.present, Operator: m.operator, Tech: m.tech, State: m.state, Registration: m.reg, Signal: m.signal,
+	d := lcdData{VoLTE: readVoLTE(), IMS: imsState(), Present: m.present, Operator: m.operator, Tech: m.tech, State: m.state, Registration: m.reg, Signal: m.signal,
 		RSRP: m.rsrp, RSRQ: m.rsrq, SNR: m.snr, Cell: m.cell, Clients: -1, Now: time.Now()}
 	d.Uplink = defaultRoute(readTrim("/proc/net/route"))
 	if d.Uplink != "" {
@@ -502,6 +505,10 @@ func collect(page int) lcdData {
 		d.Wifi = wifiQR()
 	case lcdAQIPage:
 		d.AQI = airQuality()
+	case lcdPhonePage:
+		if msgs := readSMS(smsKeep); len(msgs) > 0 {
+			d.SMSTotal, d.SMSLast = len(msgs), msgs[0]
+		}
 	}
 	return d
 }

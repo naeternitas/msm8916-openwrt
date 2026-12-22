@@ -26,6 +26,7 @@ return view.extend({
 			'Экран «QR-код Wi-Fi» показывает пароль сети любому, кто видит дисплей.');
 		o.value('clock', 'Часы и состояние');
 		o.value('network', 'Мобильная сеть');
+		o.value('phone', 'Телефон: VoLTE и SMS');
 		o.value('address', 'Адреса и батарея');
 		o.value('system', 'Система');
 		o.value('wifi', 'QR-код Wi-Fi');
