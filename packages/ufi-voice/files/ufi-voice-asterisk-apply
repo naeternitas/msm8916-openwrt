@@ -396,10 +396,14 @@ exten => _.,1,Set(UFI_F=${MESSAGE(from)})
  same => n,Set(UFI_FROM=${FILTER(0-9A-Za-z+,${UFI_U})})
  same => n,Set(UFI_FROM=${IF($["${UFI_FROM}" = ""]?unknown:${UFI_FROM})})
 EOT
+		# The sender gets the domain the phones themselves write to (the router's LAN address). With any other domain
+		# a softphone files the replies in a second conversation, apart from the messages it sent to that number.
+		sms_domain=$(uci -q get network.lan.ipaddr | cut -d/ -f1)
+		sms_domain=${sms_domain:-192.168.1.1}
 		gen_sms_send() {
 			local num
 			config_get num "$1" number
-			[ -n "$num" ] && echo ' same => n,MessageSend(pjsip:'"$num"',sip:${UFI_FROM}@sms)'
+			[ -n "$num" ] && echo ' same => n,MessageSend(pjsip:'"$num"',sip:${UFI_FROM}@'"$sms_domain"')'
 		}
 		config_load ufivoice
 		config_foreach gen_sms_send phone
