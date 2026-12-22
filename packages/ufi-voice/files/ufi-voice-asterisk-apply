@@ -247,6 +247,7 @@ max_retries=100000
 [imsd]
 type=endpoint
 context=ufi-from-ims
+message_context=ufi-sms
 disallow=all
 allow=alaw
 direct_media=no
@@ -379,6 +380,22 @@ exten => h,1,Set(UFI_X=\${SHELL(/usr/sbin/ufi-call-state stop)})
 exten => s,1,Set(UFI_X=\${SHELL(/usr/sbin/ufi-call-state set active)})
  same => n,Return()
 EOT
+		cat <<'EOT'
+
+; SMS from the network (imsd hands each one over as a SIP MESSAGE to every registered device; the LCD panel is
+; one of them): forward it to the phones. This Asterisk has no FILE(), URIENCODE() or BASE64, and the text must
+; never be put on a command line, so nothing else is done with it here.
+[ufi-sms]
+exten => _.,1,Set(UFI_FROM=${FILTER(0-9+,${MESSAGE(from)})})
+EOT
+		gen_sms_send() {
+			local num
+			config_get num "$1" number
+			[ -n "$num" ] && echo ' same => n,MessageSend(pjsip:'"$num"',sip:${UFI_FROM}@sms)'
+		}
+		config_load ufivoice
+		config_foreach gen_sms_send phone
+		echo ' same => n,Hangup()'
 	fi
 } > /etc/asterisk/extensions.conf
 
