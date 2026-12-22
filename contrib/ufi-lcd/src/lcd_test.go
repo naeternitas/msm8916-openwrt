@@ -179,7 +179,7 @@ func TestFrame(t *testing.T) {
 
 func TestRender(t *testing.T) {
 	now := time.Date(2026, 12, 21, 21, 45, 0, 0, time.UTC)
-	ok := lcdData{IMS: "registered", SMSTotal: 3, SMSLast: sms{From: "+12025550143", Text: "Hello! Your code is 4821. Do not share it.", At: time.Date(2026, 12, 21, 21, 40, 0, 0, time.UTC)}, VoLTE: true, Present: true, Operator: "Operator", Tech: "lte", Registration: "home", Uplink: "wwan0", Signal: 78, RSRP: -88, RSRQ: -10, SNR: 14, BattPct: 82, Charging: true, OnUSB: true, TempC: 52, DownBps: 4.2e6 / 8, UpBps: 630e3 / 8, LANIP: "192.168.1.1", WANIP: "10.120.33.7", Clients: 3, CPUPct: 21, MemUsed: 168 << 20, MemTotal: 370 << 20, DiskUsed: 240 << 20, DiskTotal: 2900 << 20, CPUMHz: 800, CPUMaxMHz: 800, Now: now,
+	ok := lcdData{GPS: lcdGPS{On: true, Fix: true, Lat: 41.31108, Lon: 69.24056, Alt: 455, Sats: 9, Updated: time.Now().Add(-4 * time.Second)}, IMS: "registered", SMSTotal: 3, SMSLast: sms{From: "+12025550143", Text: "Hello! Your code is 4821. Do not share it.", At: time.Date(2026, 12, 21, 21, 40, 0, 0, time.UTC)}, VoLTE: true, Present: true, Operator: "Operator", Tech: "lte", Registration: "home", Uplink: "wwan0", Signal: 78, RSRP: -88, RSRQ: -10, SNR: 14, BattPct: 82, Charging: true, OnUSB: true, TempC: 52, DownBps: 4.2e6 / 8, UpBps: 630e3 / 8, LANIP: "192.168.1.1", WANIP: "10.120.33.7", Clients: 3, CPUPct: 21, MemUsed: 168 << 20, MemTotal: 370 << 20, DiskUsed: 240 << 20, DiskTotal: 2900 << 20, CPUMHz: 800, CPUMaxMHz: 800, Now: now,
 		Wifi: lcdWifiState{SSID: "MyWiFi", Code: wifiQRCode(wifiQRText("MyWiFi", "example-pass", "psk2", false))},
 		AQI:  lcdAQIState{City: "Tashkent", AQI: 142, PM25: 52, PM10: 74, SubPM25: 142, SubPM10: 60, At: now},
 		Cell: lcdCellState{Have: true, Neighbours: 2, Serving: lteCell{TAC: 2173, CI: 243212812, PCI: 31, EARFCN: 1650, TimingAdvanceU: 6}}}
@@ -458,3 +458,43 @@ func TestFrameFastPathMatchesGeneric(t *testing.T) {
 	}
 	cfg.invert = false
 }
+
+func TestParseGPS(t *testing.T) {
+	none := `{"modem":{"location":{"gps":{"nmea":["$GPGGA,000000.00,,,,,0,00,,,,,,,*7B"],"altitude":"--","latitude":"--","longitude":"--","utc":"--"}}}}`
+	g, ok := parseGPS(none)
+	if !ok || g.Fix || g.Sats != 0 {
+		t.Fatalf("no fix: %+v ok=%v", g, ok)
+	}
+	fix := `{"modem":{"location":{"gps":{"nmea":["$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47\n$GPGSA,A,3"],"altitude":"545.4","latitude":"41.311081","longitude":"-69.240562","utc":"20261222123519.000"}}}}`
+	g, ok = parseGPS(fix)
+	if !ok || !g.Fix || g.Lat != 41.311081 || g.Lon != -69.240562 || g.Alt != 545.4 || g.Sats != 8 || g.Quality != 1 {
+		t.Fatalf("fix: %+v ok=%v", g, ok)
+	}
+	if formatCoord(g.Lon, "E", "W") != "69.24056 W" || formatCoord(g.Lat, "N", "S") != "41.31108 N" {
+		t.Fatalf("coords: %s %s", formatCoord(g.Lon, "E", "W"), formatCoord(g.Lat, "N", "S"))
+	}
+	if _, ok := parseGPS("not json"); ok {
+		t.Fatal("garbage must not parse")
+	}
+}
+
+func TestStartIndex(t *testing.T) {
+	pages := parsePages("clock network phone gps")
+	if startIndex(pages, "phone") != 2 || startIndex(pages, "gps") != 3 || startIndex(pages, "wifi") != -1 || startIndex(pages, "") != -1 {
+		t.Fatal("startIndex")
+	}
+	cfg.start, cfg.pages = 2, pages
+	defer func() { cfg.start = -1 }()
+	u := &ui{idx: 1}
+	u.wake(time.Now()) // from sleep: jumps to the start page
+	if u.idx != 2 {
+		t.Fatalf("idx %d", u.idx)
+	}
+	u.idx = 3
+	u.wake(time.Now()) // already awake: stays where it is
+	if u.idx != 3 {
+		t.Fatalf("idx %d", u.idx)
+	}
+}
+
+func init() { cfg.start = -1 } // as loadConfig leaves it when no start page is set

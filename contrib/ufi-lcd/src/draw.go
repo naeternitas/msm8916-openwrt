@@ -38,7 +38,7 @@ var (
 )
 
 const (
-	lcdPages      = 9
+	lcdPages      = 10
 	lcdAQIPage    = 5
 	lcdCellPage   = 6
 	lcdSignalPage = 7
@@ -508,15 +508,12 @@ func lcdRender(d lcdData, page, w, h int) *image.RGBA {
 		if cw := int(float64(w-36) * math.Min(frac(uint64(d.CPUMHz), uint64(d.CPUMaxMHz)), 1)); cw > 0 {
 			c.pill(30, 111, max(cw, 3), 5, ccol)
 		}
-	case 4: // Wi-Fi join QR code
-		c.icon("wifi/14", 4, 3, colBlue)
-		ssid := firstNonEmpty(d.Wifi.SSID, "Wi-Fi off")
-		c.text(fitText(ssid, w-26, fontMed, fontSmall), 23, 15, ssid, colFG)
+	case 4: // Wi-Fi join QR code: the whole screen, nothing else to read but the code
 		if q := d.Wifi.Code; q != nil {
+			white, dark := color.RGBA{255, 255, 255, 255}, color.RGBA{0, 0, 0, 255}
+			c.fill(0, 0, w, h, white)
 			sc, quiet, side := qrLayout(q.Size, w, h)
-			x0, y0 := (w-side)/2, 20+(h-26-side)/2
-			c.fill(x0, y0, side, side, color.RGBA{255, 255, 255, 255})
-			dark := color.RGBA{0, 0, 0, 255}
+			x0, y0 := (w-side)/2, (h-side)/2
 			for y := 0; y < q.Size; y++ {
 				for x := 0; x < q.Size; x++ {
 					if q.Black(x, y) {
@@ -524,6 +521,9 @@ func lcdRender(d lcdData, page, w, h int) *image.RGBA {
 					}
 				}
 			}
+		} else {
+			c.icon("wifi/14", 4, 3, colBlue)
+			c.text(fontMed, 23, 15, "Wi-Fi off", colFG)
 		}
 	}
 	if page == lcdPhonePage {
@@ -539,7 +539,12 @@ func lcdRender(d lcdData, page, w, h int) *image.RGBA {
 	if page == lcdSignalPage {
 		c.signalPage(d, w)
 	}
-	c.pageDots(page, w, h)
+	if page == lcdGPSPage {
+		c.gpsPage(d.GPS, w)
+	}
+	if page != 4 || d.Wifi.Code == nil { // the QR code gets the whole screen
+		c.pageDots(page, w, h)
+	}
 	return c.RGBA
 }
 
@@ -563,10 +568,10 @@ func (c canvas) rainbowBars(x, y, w, h int, signal int) {
 	}
 }
 
-// qrLayout: pixels per module, quiet-zone modules and the white card's side for a size x size QR code below the
-// title row. The quiet zone is 2 modules, or 1 when that buys a bigger module (the cream around it is light too).
+// qrLayout: pixels per module, quiet-zone modules and the side of the code plus its quiet zone for a size x size QR
+// code on the whole screen. The quiet zone is 2 modules, or 1 when that buys a bigger module (the rest is white too).
 func qrLayout(size, w, h int) (scale, quiet, side int) {
-	avail := min(w-4, h-26)
+	avail := min(w, h)
 	scale, quiet = avail/(size+4), 2
 	if s1 := avail / (size + 2); s1 > scale {
 		scale, quiet = s1, 1

@@ -45,11 +45,24 @@ var cfg struct {
 	darkTo     int    // until this hour
 	rotation   int
 	pages      []int
+	start      int // index in pages of the dashboard shown when the screen wakes, -1 = where it was
 	city       string
 	lat, lon   float64
 }
 
-var pageNames = map[string]int{"clock": 0, "network": 1, "address": 2, "system": 3, "wifi": 4, "air": lcdAQIPage, "cell": lcdCellPage, "signal": lcdSignalPage, "phone": lcdPhonePage}
+var pageNames = map[string]int{"clock": 0, "network": 1, "address": 2, "system": 3, "wifi": 4, "air": lcdAQIPage, "cell": lcdCellPage, "signal": lcdSignalPage, "phone": lcdPhonePage, "gps": lcdGPSPage}
+
+// startIndex: where in pages the dashboard called name is; -1 when it is empty or not among the pages.
+func startIndex(pages []int, name string) int {
+	if p, ok := pageNames[strings.TrimSpace(name)]; ok {
+		for i, q := range pages {
+			if q == p {
+				return i
+			}
+		}
+	}
+	return -1
+}
 
 func parsePages(s string) []int {
 	var out []int
@@ -78,6 +91,7 @@ func loadConfig() {
 	cfg.darkTo = uciInt("ufi-lcd.main.dark_to", 7, 0, 23)
 	cfg.rotation = uciInt("lcd-dashboard.main.rotation", 0, 0, 270)
 	cfg.pages = parsePages(uciGet("ufi-lcd.main.pages", ""))
+	cfg.start = startIndex(cfg.pages, uciGet("ufi-lcd.main.start_page", ""))
 	cfg.city = uciGet("ufi-lcd.main.city", "Tashkent")
 	coord := func(k string, def, lim float64) float64 {
 		v, err := strconv.ParseFloat(uciGet("ufi-lcd.main."+k, ""), 64)
@@ -270,7 +284,12 @@ type ui struct {
 	smsGone   bool
 }
 
-func (u *ui) wake(now time.Time) { u.awake, u.lastPress = true, now }
+func (u *ui) wake(now time.Time) {
+	if !u.awake && cfg.start >= 0 { // coming back from sleep: always begin on the chosen dashboard
+		u.idx = cfg.start
+	}
+	u.awake, u.lastPress = true, now
+}
 
 func (u *ui) key(down bool, now time.Time, pages int) {
 	if down {
@@ -352,6 +371,7 @@ func main() {
 	keys := make(chan bool, 8)
 	go powerKey(keys)
 	go smsLoop()
+	go gpsLoop()
 	go modemLoop()
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, syscall.SIGTERM, syscall.SIGINT)

@@ -49,7 +49,7 @@ return view.extend({
 
 		/* --- Экраны --- */
 		o = s.taboption('pages', form.MultiValue, 'pages', 'Какие экраны показывать',
-			'Экран «QR-код Wi-Fi» показывает пароль сети любому, кто видит дисплей.');
+			'Экран «QR-код Wi-Fi» показывает пароль сети любому, кто видит дисплей. GPS включает приёмник модема только пока страница открыта.');
 		o.value('clock', 'Часы и состояние');
 		o.value('network', 'Мобильная сеть');
 		o.value('phone', 'Телефон: VoLTE и SMS');
@@ -59,6 +59,18 @@ return view.extend({
 		o.value('air', 'Качество воздуха');
 		o.value('cell', 'Вышка');
 		o.value('signal', 'Сигнал LTE');
+		o.value('gps', 'GPS (выключена по умолчанию)');
+
+		o = s.taboption('pages', form.ListValue, 'start_page', 'Первая страница после пробуждения',
+			'С какой страницы начинается показ, когда экран включается. Страница должна быть в списке выше.');
+		o.value('', 'Где остановились');
+		o.value('clock', 'Часы и состояние');
+		o.value('network', 'Мобильная сеть');
+		o.value('phone', 'Телефон: VoLTE и SMS');
+		o.value('address', 'Адреса и батарея');
+		o.value('system', 'Система');
+		o.value('wifi', 'QR-код Wi-Fi');
+		o.default = '';
 
 		/* --- Панель --- */
 		o = s.taboption('panel', form.ListValue, 'colour_order', 'Порядок цветов',

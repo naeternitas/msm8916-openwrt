@@ -54,6 +54,7 @@ type lcdAQIState struct {
 }
 
 type lcdData struct {
+	GPS                                         lcdGPS
 	Operator, Tech, Uplink, State, Registration string
 	Present                                     bool
 	Signal                                      int
@@ -334,6 +335,7 @@ var (
 	cpuBusy    uint64
 	cpuTotal   uint64
 	wifiAt     time.Time
+	wifiMod    time.Time // modification time of /etc/config/wireless at the last read
 	wifiKey    string
 	wifiSt     lcdWifiState
 	clientsAt  time.Time
@@ -433,8 +435,11 @@ func parseWireless(out string) (ssid, key, enc string, hidden bool) {
 }
 
 func wifiQR() lcdWifiState {
-	if time.Since(wifiAt) < 15*time.Second {
+	// the Wi-Fi settings change once in a blue moon: read them again only when the file is newer
+	if st, err := os.Stat("/etc/config/wireless"); err == nil && st.ModTime().Equal(wifiMod) && !wifiAt.IsZero() {
 		return wifiSt
+	} else if err == nil {
+		wifiMod = st.ModTime()
 	}
 	wifiAt = time.Now()
 	ssid, key, enc, hidden := parseWireless(run(3*time.Second, "uci", "-q", "show", "wireless"))
@@ -452,7 +457,7 @@ func wifiQR() lcdWifiState {
 }
 
 func wifiClients() int {
-	if time.Since(clientsAt) < 5*time.Second {
+	if time.Since(clientsAt) < 30*time.Second {
 		return clientsNum
 	}
 	clientsAt, clientsNum = time.Now(), 0
@@ -505,6 +510,8 @@ func collect(page int) lcdData {
 		d.Wifi = wifiQR()
 	case lcdAQIPage:
 		d.AQI = airQuality()
+	case lcdGPSPage:
+		d.GPS = gpsState()
 	case lcdPhonePage:
 		if msgs := readSMS(smsKeep); len(msgs) > 0 {
 			d.SMSTotal, d.SMSLast = len(msgs), msgs[0]
