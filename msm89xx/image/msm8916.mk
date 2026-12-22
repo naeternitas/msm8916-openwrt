@@ -251,6 +251,8 @@ define Device/generic-mifid
 	DEVICE_VENDOR := Generic
 	DEVICE_MODEL := HM-MIFIB-V18
 	DEVICE_DTS := msm8916-generic-mifid
+	# no console=tty0: the kernel log and a login prompt would be drawn on the LCD
+	CMDLINE := "earlycon console=ttyMSM0,115200 root=/dev/mmcblk0p14 rootfstype=squashfs rootwait vt.global_cursor_default=0"
 	SUPPORTED_DEVICES := mifid,generic
 	FILESYSTEMS := squashfs
 	# misc + recovery, like the other battery boards (no rescue image yet).
