@@ -126,6 +126,26 @@ func pixelBytes(c color.RGBA, rgb bool) [4]byte {
 
 func frame(img *image.RGBA, w, h, stride, rotation int, rgb bool) []byte {
 	buf := make([]byte, stride*h)
+	inv := byte(0)
+	if cfg.invert {
+		inv = 0xff
+	}
+	if rotation == 0 { // the usual case: one straight pass over the rows
+		for y := 0; y < h; y++ {
+			src := img.Pix[y*img.Stride : y*img.Stride+w*4]
+			dst := buf[y*stride : y*stride+w*4]
+			if rgb {
+				for x := 0; x < len(src); x += 4 {
+					dst[x], dst[x+1], dst[x+2] = src[x+2]^inv, src[x+1]^inv, src[x]^inv
+				}
+			} else {
+				for x := 0; x < len(src); x += 4 {
+					dst[x], dst[x+1], dst[x+2] = src[x]^inv, src[x+1]^inv, src[x+2]^inv
+				}
+			}
+		}
+		return buf
+	}
 	for y := 0; y < h; y++ {
 		for x := 0; x < w; x++ {
 			px, py := x, y
@@ -298,6 +318,7 @@ func (u *ui) tick(now time.Time, sleep time.Duration) (held time.Duration) {
 func main() {
 	log.SetFlags(0)
 	loadConfig()
+	startProfile()
 	scr, err := openScreen()
 	if err != nil {
 		log.Fatalf("%v", err)
@@ -347,9 +368,15 @@ func main() {
 	seenSMS, smsReady := map[string]bool{}, false
 	var toast sms
 	var toastAt, smsAt time.Time
-	tick := time.NewTicker(200 * time.Millisecond)
 	log.Printf("started: %dx%d, %d dashboards, sleep %v", scr.w, scr.h, len(cfg.pages), cfg.sleep)
 	for {
+		// One refresh a second is enough for the dashboards, the clock and the call timer; only the power-off
+		// animation needs 5 a second. Key presses wake the loop at once through keys.
+		step := time.Second
+		if !u.holdSince.IsZero() {
+			step = 200 * time.Millisecond
+		}
+		tickC := time.After(step)
 		var pendC <-chan time.Time
 		if !u.pending.IsZero() {
 			pendC = time.After(max(doubleGap-time.Since(u.pending), time.Millisecond))
@@ -361,7 +388,7 @@ func main() {
 			return
 		case down := <-keys:
 			u.key(down, time.Now(), len(cfg.pages))
-		case <-tick.C:
+		case <-tickC:
 		}
 		now := time.Now()
 		u.settle(now, len(cfg.pages))

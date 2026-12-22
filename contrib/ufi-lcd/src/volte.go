@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 var imsStatusFile = "/var/run/imsd/status.json"
@@ -18,10 +19,24 @@ type imsStatus struct {
 	Updated    int64 `json:"updated"`
 }
 
+var (
+	imsdPid  string    // /proc entry that was imsd last time: one read instead of a walk over every process
+	imsdScan time.Time // when the whole of /proc was last walked
+)
+
 func imsdRunning() bool {
+	if imsdPid != "" && strings.TrimSpace(readTrim("/proc/"+imsdPid+"/comm")) == "imsd" {
+		return true
+	}
+	imsdPid = ""
+	if time.Since(imsdScan) < 10*time.Second { // not there: look again only now and then
+		return false
+	}
+	imsdScan = time.Now()
 	comms, _ := filepath.Glob("/proc/[0-9]*/comm")
 	for _, p := range comms {
 		if strings.TrimSpace(readTrim(p)) == "imsd" {
+			imsdPid = strings.Split(p, "/")[2]
 			return true
 		}
 	}

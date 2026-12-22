@@ -103,10 +103,19 @@ func newCanvas(w, h int) canvas {
 }
 
 func (c canvas) fill(x, y, w, h int, col color.RGBA) {
-	for j := y; j < y+h; j++ {
-		for i := x; i < x+w; i++ {
-			c.SetRGBA(i, j, col)
-		}
+	r := image.Rect(x, y, x+w, y+h).Intersect(c.Rect)
+	if r.Empty() {
+		return
+	}
+	n := r.Dx() * 4
+	first := c.PixOffset(r.Min.X, r.Min.Y)
+	row := c.Pix[first : first+n]
+	for i := 0; i < n; i += 4 { // paint one row, then copy it down
+		row[i], row[i+1], row[i+2], row[i+3] = col.R, col.G, col.B, col.A
+	}
+	for j := r.Min.Y + 1; j < r.Max.Y; j++ {
+		o := c.PixOffset(r.Min.X, j)
+		copy(c.Pix[o:o+n], row)
 	}
 }
 

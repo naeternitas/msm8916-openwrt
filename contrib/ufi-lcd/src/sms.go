@@ -18,7 +18,7 @@ type sms struct {
 	At             time.Time
 }
 
-// smsSender turns a SIP From ("Name" <sip:+99890...@host>) into what is worth showing: the number, or the name.
+// smsSender turns a SIP From ("Name" <sip:+1202...@host>) into what is worth showing: the number, or the name.
 func smsSender(from string) string {
 	from = strings.TrimSpace(from)
 	for _, scheme := range []string{"sip:", "sips:", "tel:"} {

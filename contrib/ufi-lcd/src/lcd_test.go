@@ -66,9 +66,9 @@ func TestCall(t *testing.T) {
 	if readCall(now).State != "" {
 		t.Fatal("no file")
 	}
-	os.WriteFile(callFile, []byte(`{"state":"ringing-in","number":"+998901112233","since":1}`), 0o600)
+	os.WriteFile(callFile, []byte(`{"state":"ringing-in","number":"+12025550188","since":1}`), 0o600)
 	c := readCall(now)
-	if !c.ringing() || c.Number != "+998901112233" {
+	if !c.ringing() || c.Number != "+12025550188" {
 		t.Fatalf("%+v", c)
 	}
 	if readCall(now.Add(time.Minute)).State != "" {
@@ -84,7 +84,7 @@ func TestCall(t *testing.T) {
 	if dir := os.Getenv("LCD_PREVIEW_DIR"); dir != "" {
 		for i, s := range []string{"ringing-in", "active", "waiting", "dialing"} {
 			f, _ := os.Create(filepath.Join(dir, fmt.Sprintf("call-%d.png", i)))
-			png.Encode(f, renderCall(callState{s, "+998901234567", now.Unix() - 83}, now, 128, 128))
+			png.Encode(f, renderCall(callState{s, "+12025550143", now.Unix() - 83}, now, 128, 128))
 			f.Close()
 		}
 	}
@@ -179,7 +179,7 @@ func TestFrame(t *testing.T) {
 
 func TestRender(t *testing.T) {
 	now := time.Date(2026, 12, 21, 21, 45, 0, 0, time.UTC)
-	ok := lcdData{IMS: "registered", SMSTotal: 3, SMSLast: sms{From: "+998901234567", Text: "Hello! Your code is 4821. Do not share it.", At: time.Date(2026, 12, 21, 21, 40, 0, 0, time.UTC)}, VoLTE: true, Present: true, Operator: "Operator", Tech: "lte", Registration: "home", Uplink: "wwan0", Signal: 78, RSRP: -88, RSRQ: -10, SNR: 14, BattPct: 82, Charging: true, OnUSB: true, TempC: 52, DownBps: 4.2e6 / 8, UpBps: 630e3 / 8, LANIP: "192.168.1.1", WANIP: "10.120.33.7", Clients: 3, CPUPct: 21, MemUsed: 168 << 20, MemTotal: 370 << 20, DiskUsed: 240 << 20, DiskTotal: 2900 << 20, CPUMHz: 800, CPUMaxMHz: 800, Now: now,
+	ok := lcdData{IMS: "registered", SMSTotal: 3, SMSLast: sms{From: "+12025550143", Text: "Hello! Your code is 4821. Do not share it.", At: time.Date(2026, 12, 21, 21, 40, 0, 0, time.UTC)}, VoLTE: true, Present: true, Operator: "Operator", Tech: "lte", Registration: "home", Uplink: "wwan0", Signal: 78, RSRP: -88, RSRQ: -10, SNR: 14, BattPct: 82, Charging: true, OnUSB: true, TempC: 52, DownBps: 4.2e6 / 8, UpBps: 630e3 / 8, LANIP: "192.168.1.1", WANIP: "10.120.33.7", Clients: 3, CPUPct: 21, MemUsed: 168 << 20, MemTotal: 370 << 20, DiskUsed: 240 << 20, DiskTotal: 2900 << 20, CPUMHz: 800, CPUMaxMHz: 800, Now: now,
 		Wifi: lcdWifiState{SSID: "MyWiFi", Code: wifiQRCode(wifiQRText("MyWiFi", "example-pass", "psk2", false))},
 		AQI:  lcdAQIState{City: "Tashkent", AQI: 142, PM25: 52, PM10: 74, SubPM25: 142, SubPM10: 60, At: now},
 		Cell: lcdCellState{Have: true, Neighbours: 2, Serving: lteCell{TAC: 2173, CI: 243212812, PCI: 31, EARFCN: 1650, TimingAdvanceU: 6}}}
@@ -320,14 +320,14 @@ func TestSIPMessageIsStoredAndAnswered(t *testing.T) {
 	var gotFrom, gotText string
 	add := func(from, text string) { gotFrom, gotText = from, text }
 	body := "Привет, code 4821, ok?"
-	req := "MESSAGE sip:ufi-lcd@127.0.0.1:5071 SIP/2.0\r\nVia: SIP/2.0/UDP 127.0.0.1:5070;branch=z9hG4bKx\r\nf: <sip:+998901234567@ims.example>;tag=a1\r\n" +
+	req := "MESSAGE sip:ufi-lcd@127.0.0.1:5071 SIP/2.0\r\nVia: SIP/2.0/UDP 127.0.0.1:5070;branch=z9hG4bKx\r\nf: <sip:+12025550143@ims.example>;tag=a1\r\n" +
 		"To: <sip:ufi-lcd@127.0.0.1>\r\ni: abc@127.0.0.1\r\nCSeq: 3 MESSAGE\r\nContent-Type: text/plain; charset=UTF-8\r\n" +
 		fmt.Sprintf("Content-Length: %d\r\n\r\n%s", len(body), body)
 	r := string(handleSIP([]byte(req), add))
 	if !strings.HasPrefix(r, "SIP/2.0 200 OK\r\n") || !strings.Contains(r, "Call-ID: abc@127.0.0.1") || !strings.Contains(r, "CSeq: 3 MESSAGE") || !strings.Contains(r, "tag=ufilcd") {
 		t.Fatalf("reply:\n%s", r)
 	}
-	if smsSender(gotFrom) != "+998901234567" || gotText != body {
+	if smsSender(gotFrom) != "+12025550143" || gotText != body {
 		t.Fatalf("stored %q %q", gotFrom, gotText)
 	}
 	// a binary SMS (not text) is answered but not shown
@@ -438,4 +438,23 @@ func TestThemesReadable(t *testing.T) {
 			t.Errorf("white on %s card %.1f", n, c)
 		}
 	}
+}
+
+func TestFrameFastPathMatchesGeneric(t *testing.T) {
+	img := lcdRender(lcdData{Signal: 50, BattPct: 40, Now: time.Now(), RSRP: math.NaN(), RSRQ: math.NaN(), SNR: math.NaN()}, 0, 128, 128)
+	for _, inv := range []bool{false, true} {
+		for _, rgb := range []bool{false, true} {
+			cfg.invert = inv
+			got := frame(img, 128, 128, 512, 0, rgb)
+			for y := 0; y < 128; y++ {
+				for x := 0; x < 128; x++ {
+					w := pixelBytes(img.RGBAAt(x, y), rgb)
+					if got[y*512+x*4] != w[0] || got[y*512+x*4+1] != w[1] || got[y*512+x*4+2] != w[2] {
+						t.Fatalf("invert=%v rgb=%v: pixel %d,%d differs", inv, rgb, x, y)
+					}
+				}
+			}
+		}
+	}
+	cfg.invert = false
 }
