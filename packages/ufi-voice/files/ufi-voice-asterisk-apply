@@ -387,7 +387,14 @@ EOT
 ; one of them): forward it to the phones. This Asterisk has no FILE(), URIENCODE() or BASE64, and the text must
 ; never be put on a command line, so nothing else is done with it here.
 [ufi-sms]
-exten => _.,1,Set(UFI_FROM=${FILTER(0-9+,${MESSAGE(from)})})
+exten => _.,1,Set(UFI_F=${MESSAGE(from)})
+; the sender is what stands before the @ of the From URI; keeping every digit of the whole header glued the digits
+; of the domain (127.0.0.1) to the number
+ same => n,Set(UFI_F=${STRREPLACE(UFI_F,sip:,)})
+ same => n,Set(UFI_F=${STRREPLACE(UFI_F,@,\,)})
+ same => n,Set(ARRAY(UFI_U,UFI_D)=${UFI_F})
+ same => n,Set(UFI_FROM=${FILTER(0-9A-Za-z+,${UFI_U})})
+ same => n,Set(UFI_FROM=${IF($["${UFI_FROM}" = ""]?unknown:${UFI_FROM})})
 EOT
 		gen_sms_send() {
 			local num
