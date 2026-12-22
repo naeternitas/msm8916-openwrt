@@ -59,7 +59,7 @@ func renderBoot(t float64, b bootState, w, h int) *image.RGBA {
 		c.arc(cx, cy, 8+p*26, 1, a)
 		c.arc(cx, cy, 8+p*26, -1, a)
 	}
-	c.textC(fontBig, w/2, 78, "KStick", colWhite)
+	c.textC(fontBig, w/2, 78, "UFI", colWhite)
 	for i, s := range []struct {
 		icon string
 		on   bool

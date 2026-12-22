@@ -5,7 +5,7 @@
 return view.extend({
 	render: function() {
 		var m, s, o;
-		m = new form.Map('ufi-lcd', 'Экран KStick',
+		m = new form.Map('ufi-lcd', 'Экран UFI',
 			'Короткое нажатие кнопки питания листает экраны, удержание 3 секунды выключает роутер (на зарядке — перезагружает).');
 		s = m.section(form.NamedSection, 'main', 'lcd');
 		s.anonymous = true;

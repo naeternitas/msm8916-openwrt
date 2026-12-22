@@ -14,7 +14,7 @@ import (
 var callFile = "/tmp/ufivoice/call.json"
 
 // Calls through imsd (VoLTE): written by ufi-call-state. ufi-voiced owns callFile and deletes it when the modem has no call.
-var imsCallFile = "/tmp/ufivoice/call-ims.json"
+var imsCallFile = "/tmp/ufi-call/call.json"
 
 type callState struct {
 	State  string `json:"state"`

@@ -1,5 +1,5 @@
 #!/bin/sh /etc/rc.common
-# KStick boot animation, in place of the stock lcd-logo. Runs in the background until ufi-lcd (S97) starts.
+# UFI boot animation, in place of the stock lcd-logo. Runs in the background until ufi-lcd (S97) starts.
 START=00
 
 start() {

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Remove ufi-lcd and bring the stock screen services back.
-R="$KSTICK_ROOT"
+R="$UFI_LCD_ROOT"
 [ -x "$R/etc/init.d/ufi-lcd" ] && { "$R/etc/init.d/ufi-lcd" disable; "$R/etc/init.d/ufi-lcd" stop; } >/dev/null 2>&1
 [ -x "$R/etc/init.d/ufi-lcd-logo" ] && "$R/etc/init.d/ufi-lcd-logo" disable >/dev/null 2>&1
 sleep 1

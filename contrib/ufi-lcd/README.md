@@ -21,7 +21,7 @@ Not wired into the image build yet: install the built binary as `/usr/sbin/ufi-l
 
 * **Calls.** The call screen reads two files, both rewritten and touched every second while a call lives (a file older
   than 15 s counts as "no call"): `/tmp/ufivoice/call.json` from `ufi-voiced` (calls on the mobile network) and
-  `/tmp/ufivoice/call-ims.json` from `ufi-call-state` (calls through `imsd`, VoLTE). `ufi-voiced` deletes `call.json`
+  `/tmp/ufi-call/call.json` from `ufi-call-state` (calls through `imsd`, VoLTE). `ufi-voiced` deletes `call.json`
   whenever the modem has no call, which is why VoLTE calls use their own file.
 * **VoLTE.** `volte.go` reads `/var/run/imsd/status.json`. It counts only while the `imsd` process exists. The top bar
   shows `VoLTE` instead of `4G`, and the network dashboard shows a green `VoLTE` pill.
