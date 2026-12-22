@@ -1,0 +1,18 @@
+config lcd 'main'
+	option enabled '1'
+	# seconds until the screen goes off, 0 = never
+	option sleep '15'
+	# 1..8
+	option brightness '8'
+	list pages 'clock'
+	list pages 'network'
+	list pages 'address'
+	list pages 'system'
+	list pages 'wifi'
+	list pages 'air'
+	list pages 'cell'
+	list pages 'signal'
+	# air quality (fetched only while its page is showing)
+	option city 'Tashkent'
+	option latitude '41.311'
+	option longitude '69.280'
