@@ -4,13 +4,14 @@
 #   ufi-call-state set <state> [number]   state: dialing | ringing-out | ringing-in | active | held
 #   ufi-call-state stop
 #
-# Writes /tmp/ufivoice/call-ims.json (ufi-voiced owns call.json and deletes it when the modem has no call) and touches it
+# Writes /tmp/ufi-call/call.json (Asterisk writes it, so not under ufi-voiced's root-only /tmp/ufivoice) and touches it
 # every second (the LCD treats a file older than 15 s as "no call"). Asterisk calls it from the dialplan
 # of the VoLTE trunk (ufivoice.main.ims_trunk).
-D=/tmp/ufivoice
-F=$D/call-ims.json
+D=/tmp/ufi-call
+F=$D/call.json
 PID=$D/call-state.pid
 mkdir -p "$D"
+chmod 1777 "$D" 2>/dev/null   # written by asterisk (not root), read by the LCD
 
 keepalive() {
 	if [ -f "$PID" ] && kill -0 "$(cat "$PID" 2>/dev/null)" 2>/dev/null; then return; fi
