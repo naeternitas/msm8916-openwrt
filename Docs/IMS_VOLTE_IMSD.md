@@ -29,6 +29,7 @@ network side is fine; only the modem's own IMS stack stays silent.
 | `imsd` in the mifid image | `msm89xx/image/msm8916.mk` |
 | IMS trunk in the Asterisk generator (`ufivoice.main.ims_trunk`) | `packages/ufi-voice/files/ufi-voice-asterisk-apply` |
 | VoLTE status and switch in LuCI (*Services, Phone*) | `ufi-voice-status`, `luci-app-ufi-voice` |
+| Call state for the LCD on VoLTE calls (`/tmp/ufivoice/call-ims.json`) | `packages/ufi-voice/files/ufi-call-state` |
 
 ### Changes to imsd (see `packages/imsd/mifid-bam-dmux.patch`)
 

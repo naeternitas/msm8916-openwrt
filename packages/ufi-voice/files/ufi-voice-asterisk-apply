@@ -292,15 +292,18 @@ EOT
 	if [ "$(uci -q get ufivoice.main.ims_trunk)" = 1 ]; then
 		cat <<'EOT'
 ; everything else: VoLTE through imsd first; when imsd cannot take the call, the mobile network (ufi-voiced)
-exten => _[0-9+*#].,1,Dial(PJSIP/${EXTEN}@imsd,60)
+exten => _[0-9+*#].,1,System(/usr/sbin/ufi-call-state set dialing ${EXTEN})
+ same => n,Dial(PJSIP/${EXTEN}@imsd,60,U(ufi-call-active))
  same => n,GotoIf($["${DIALSTATUS}" = "CHANUNAVAIL" | "${DIALSTATUS}" = "CONGESTION"]?cs)
  same => n,Hangup()
- same => n(cs),Set(UUID=${SHELL(/usr/sbin/ufi-voice-dial ${EXTEN})})
+ same => n(cs),System(/usr/sbin/ufi-call-state stop)
+ same => n,Set(UUID=${SHELL(/usr/sbin/ufi-voice-dial ${EXTEN})})
  same => n,GotoIf($["${UUID}" = ""]?fail)
  same => n,Answer()
  same => n,AudioSocket(${UUID},127.0.0.1:9092)
  same => n,Hangup()
  same => n(fail),Congestion(5)
+exten => h,1,System(/usr/sbin/ufi-call-state stop)
 EOT
 	else
 		cat <<'EOT'
@@ -332,7 +335,7 @@ EOT
 ; ship with chan_pjsip, which this setup always has.
 [ufi-incoming]
 exten => s,1,Set(UFI_T0=${EPOCH})
- same => n(retry),Dial(${UFI_RING},30)
+ same => n(retry),Dial(${UFI_RING},30,${UFI_DIALOPTS})
  same => n,GotoIf($["${DIALSTATUS}" = "ANSWER"]?done)
  same => n,GotoIf($["${DIALSTATUS}" != "CHANUNAVAIL"]?done)
 EOT
@@ -366,7 +369,15 @@ EOT
 ; incoming call from imsd (VoLTE): ring the phones, same retry loop as mobile calls
 [ufi-from-ims]
 exten => _.,1,Set(UFI_RING=$ring)
+ same => n,Set(UFI_DIALOPTS=U(ufi-call-active))
+ same => n,System(/usr/sbin/ufi-call-state set ringing-in \${CALLERID(num)})
  same => n,Goto(ufi-incoming,s,1)
+exten => h,1,System(/usr/sbin/ufi-call-state stop)
+
+; the called side answered: the screen switches to the call timer
+[ufi-call-active]
+exten => s,1,System(/usr/sbin/ufi-call-state set active)
+ same => n,Return()
 EOT
 	fi
 } > /etc/asterisk/extensions.conf

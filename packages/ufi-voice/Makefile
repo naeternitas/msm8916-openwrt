@@ -83,7 +83,7 @@ define Package/ufi-voice/install
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/hfp-ag $(1)/usr/sbin/
 	$(INSTALL_BIN) ./files/imsdcm ./files/ufi-voiced ./files/voicectl \
 		./files/volte-setup ./files/ufi-voice-dial ./files/ufi-voice-apply \
-		./files/ufi-voice-status ./files/ims-profile-setup \
+		./files/ufi-voice-status ./files/ufi-call-state ./files/ims-profile-setup \
 		./files/ims-profile-watch ./files/ufi-voice-notify $(1)/usr/sbin/
 	$(INSTALL_BIN) ./files/imsdcm.init $(1)/etc/init.d/imsdcm
 	$(INSTALL_BIN) ./files/ims-profile.init $(1)/etc/init.d/ims-profile

@@ -1,0 +1,43 @@
+#!/bin/sh
+# ufi-call-state - the current call for the LCD when the call does not go through ufi-voiced.
+#
+#   ufi-call-state set <state> [number]   state: dialing | ringing-out | ringing-in | active | held
+#   ufi-call-state stop
+#
+# Writes /tmp/ufivoice/call-ims.json (ufi-voiced owns call.json and deletes it when the modem has no call) and touches it
+# every second (the LCD treats a file older than 15 s as "no call"). Asterisk calls it from the dialplan
+# of the VoLTE trunk (ufivoice.main.ims_trunk).
+D=/tmp/ufivoice
+F=$D/call-ims.json
+PID=$D/call-state.pid
+mkdir -p "$D"
+
+keepalive() {
+	if [ -f "$PID" ] && kill -0 "$(cat "$PID" 2>/dev/null)" 2>/dev/null; then return; fi
+	( while [ -f "$F" ]; do touch "$F"; sleep 1; done ) >/dev/null 2>&1 </dev/null &
+	echo $! > "$PID"
+}
+
+case "$1" in
+set)
+	state=$2
+	num=$(printf '%s' "$3" | tr -cd '0-9+*#')
+	[ -n "$num" ] || num=$(cat "$D/call-number" 2>/dev/null)
+	echo "$num" > "$D/call-number"
+	now=$(date +%s)
+	since=$(cat "$D/call-since" 2>/dev/null)
+	# the timer on the screen counts from the moment the call is answered
+	if [ -z "$since" ] || [ "$state" = active ]; then since=$now; echo "$since" > "$D/call-since"; fi
+	printf '{"state":"%s","number":"%s","since":%s}\n' "$state" "$num" "$since" > "$F.tmp" && mv "$F.tmp" "$F"
+	keepalive
+	;;
+stop)
+	[ -f "$PID" ] && kill "$(cat "$PID" 2>/dev/null)" 2>/dev/null
+	rm -f "$F" "$F.tmp" "$PID" "$D/call-since" "$D/call-number"
+	;;
+*)
+	echo "usage: ufi-call-state set <state> [number] | stop" >&2
+	exit 1
+	;;
+esac
+exit 0
