@@ -39,6 +39,10 @@ var cfg struct {
 	sleep      time.Duration
 	brightness int
 	rgb        bool
+	invert     bool   // the panel shows negative colours: send them inverted
+	theme      string // light, dark or auto
+	darkFrom   int    // auto: dark from this hour
+	darkTo     int    // until this hour
 	rotation   int
 	pages      []int
 	city       string
@@ -67,7 +71,11 @@ func loadConfig() {
 		cfg.brightness = m
 	}
 	// panel wiring: shared with the stock dashboard
-	cfg.rgb = uciGet("lcd-dashboard.main.colour_order", "bgr") == "rgb"
+	cfg.rgb = uciGet("ufi-lcd.main.colour_order", uciGet("lcd-dashboard.main.colour_order", "bgr")) == "rgb"
+	cfg.invert = uciGet("ufi-lcd.main.invert", "0") == "1"
+	cfg.theme = uciGet("ufi-lcd.main.theme", "light")
+	cfg.darkFrom = uciInt("ufi-lcd.main.dark_from", 20, 0, 23)
+	cfg.darkTo = uciInt("ufi-lcd.main.dark_to", 7, 0, 23)
 	cfg.rotation = uciInt("lcd-dashboard.main.rotation", 0, 0, 270)
 	cfg.pages = parsePages(uciGet("ufi-lcd.main.pages", ""))
 	cfg.city = uciGet("ufi-lcd.main.city", "Tashkent")
@@ -107,6 +115,9 @@ func openScreen() (*screen, error) {
 }
 
 func pixelBytes(c color.RGBA, rgb bool) [4]byte {
+	if cfg.invert {
+		c.R, c.G, c.B = 255-c.R, 255-c.G, 255-c.B
+	}
 	if rgb {
 		return [4]byte{c.B, c.G, c.R, 0}
 	}
@@ -300,6 +311,12 @@ func main() {
 		return
 	}
 	freeConsole()
+	if len(os.Args) > 1 && os.Args[1] == "--colortest" { // solid colours with their names: tells a wrong colour order of the panel at a glance
+		cfg.invert = os.Getenv("UFI_INVERT") == "1"
+		cfg.rgb = os.Getenv("UFI_ORDER") == "rgb"
+		colorTest(scr)
+		return
+	}
 	if len(os.Args) > 1 && os.Args[1] == "--boot" {
 		bootLoop(scr)
 		return

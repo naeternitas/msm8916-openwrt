@@ -47,7 +47,7 @@ func renderBoot(t float64, b bootState, w, h int) *image.RGBA {
 	for y := 0; y < h; y++ { // indigo to purple
 		f := float64(y) / float64(h)
 		mix := func(a, b uint8) uint8 { return uint8(float64(a) + (float64(b)-float64(a))*f) }
-		col := colIndigo
+		col := colBlue
 		col.R, col.G, col.B = mix(52, 104), mix(48, 44), mix(178, 176)
 		c.fill(0, y, w, 1, col)
 	}

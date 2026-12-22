@@ -94,7 +94,7 @@ func (c canvas) phonePage(d lcdData, w int) {
 		c.textC(fontSmall, w-24, 36, t, col)
 	}
 
-	c.card(2, 63, w-4, 56, colIndigo)
+	c.card(2, 63, w-4, 56, colBlue)
 	c.envelope(8, 69, 20, 14, colWhite)
 	c.text(fontSmall, 33, 80, "Messages", colWhiteDim)
 	c.textR(fontBig, w-8, 82, strconv.Itoa(d.SMSTotal), colWhite)

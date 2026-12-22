@@ -48,7 +48,7 @@ func renderCall(d callState, now time.Time, w, h int) *image.RGBA {
 	case "waiting":
 		title, col = "Call waiting", colOrange
 	case "dialing", "ringing-out":
-		title, col = "Calling...", colIndigo
+		title, col = "Calling...", colBlue
 	case "held":
 		title, col = "On hold", colWarn
 	}

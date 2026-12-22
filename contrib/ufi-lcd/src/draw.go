@@ -26,9 +26,9 @@ var (
 	colWhite    = color.RGBA{255, 250, 240, 255} // warm white for text on cards
 	colWhiteDim = color.RGBA{225, 222, 255, 255}
 	colBlue     = color.RGBA{25, 95, 200, 255}
-	colIndigo   = color.RGBA{70, 60, 200, 255}
 	colPurple   = color.RGBA{120, 60, 200, 255}
 	colTeal     = color.RGBA{0, 118, 110, 255}
+	colNeutral  = color.RGBA{92, 98, 112, 255} // "nothing special" pills: the same in both themes
 	colOrange   = color.RGBA{190, 78, 5, 255}
 	colLime     = color.RGBA{100, 150, 20, 255}
 	colGreen    = color.RGBA{20, 125, 60, 255}
@@ -97,6 +97,7 @@ type canvas struct{ *image.RGBA }
 
 func newCanvas(w, h int) canvas {
 	c := canvas{image.NewRGBA(image.Rect(0, 0, w, h))}
+	applyTheme()
 	c.fill(0, 0, w, h, colBG)
 	return c
 }
@@ -362,7 +363,7 @@ func (c canvas) dot(cx, cy, r int, col color.RGBA) {
 func (c canvas) topBar(d lcdData, w int) {
 	_, sc := netStatus(d)
 	x := 2 + c.icon("tower-cell/12", 2, 2, sc)
-	c.signalBars(x+3, 3, 15, 10, d.Signal, colIndigo)
+	c.signalBars(x+3, 3, 15, 10, d.Signal, colBlue)
 	if d.VoLTE {
 		c.text(fontSmall, x+21, 13, "VoLTE", colGood)
 	} else if t := shortTech(d.Tech); t != "" {
@@ -408,7 +409,7 @@ func lcdRender(d lcdData, page, w, h int) *image.RGBA {
 		c.tempText(fontBig, x, 102, d.TempC, colWhite, false)
 	case 1: // mobile network
 		st, sc := netStatus(d)
-		c.card(2, 2, w-4, 40, colIndigo)
+		c.card(2, 2, w-4, 40, colBlue)
 		c.icon("tower-cell/26", 6, 9, colWhite)
 		op := firstNonEmpty(d.Operator, "No operator")
 		f := fitText(op, w-44, fontBig, fontMed, fontSmall)
@@ -422,7 +423,7 @@ func lcdRender(d lcdData, page, w, h int) *image.RGBA {
 			c.text(fontSmall, 90+fontBig.width(strconv.Itoa(d.Signal))+1, 76, "%", colDim)
 		}
 		if t := shortTech(d.Tech); t != "" {
-			pill := colPurple
+			pill := colNeutral
 			if d.VoLTE {
 				t, pill = "VoLTE", colGreen
 			}
@@ -444,7 +445,7 @@ func lcdRender(d lcdData, page, w, h int) *image.RGBA {
 			c.text(f, 28, y+16, val, colWhite)
 		}
 		row(3, "house/14", firstNonEmpty(d.LANIP, "-"), colBlue)
-		row(28, "globe/14", firstNonEmpty(d.WANIP, "no uplink"), colPurple)
+		row(28, "globe/14", firstNonEmpty(d.WANIP, "no uplink"), colTeal)
 		cl := "-"
 		if d.Clients >= 0 {
 			cl = strconv.Itoa(d.Clients)
@@ -678,7 +679,7 @@ func (c canvas) aqiPage(a lcdAQIState, w int) {
 // PCI and neighbour count.
 func (c canvas) cellPage(s lcdCellState, w int) {
 	sv := s.Serving
-	c.card(2, 2, w-4, 36, colIndigo)
+	c.card(2, 2, w-4, 36, colBlue)
 	c.icon("tower-cell/12", 6, 6, colWhite)
 	c.text(fontSmall, 22, 16, "Cell tower", colWhite)
 	if b, _ := lteBand(sv.EARFCN); s.Have && b > 0 {

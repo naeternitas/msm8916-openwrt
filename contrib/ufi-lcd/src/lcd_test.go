@@ -185,6 +185,10 @@ func TestRender(t *testing.T) {
 		Cell: lcdCellState{Have: true, Neighbours: 2, Serving: lteCell{TAC: 2173, CI: 243212812, PCI: 31, EARFCN: 1650, TimingAdvanceU: 6}}}
 	none := lcdData{Signal: -1, BattPct: -1, Clients: -1, Now: now, RSRP: math.NaN(), RSRQ: math.NaN(), SNR: math.NaN()}
 	dir := os.Getenv("LCD_PREVIEW_DIR")
+	if os.Getenv("LCD_PREVIEW_THEME") != "" {
+		cfg.theme = os.Getenv("LCD_PREVIEW_THEME")
+		defer func() { cfg.theme = "" }()
+	}
 	for n, d := range map[string]lcdData{"ok": ok, "none": none} {
 		for p := 0; p < lcdPages; p++ {
 			img := lcdRender(d, p, 128, 128)
@@ -379,5 +383,59 @@ func TestSMSEndToEndOverUDP(t *testing.T) {
 	m := readSMS(5)
 	if len(m) != 1 || m[0].From != "Shop" || m[0].Text != "hello" {
 		t.Fatalf("stored %+v", m)
+	}
+}
+
+func TestThemeSchedule(t *testing.T) {
+	at := func(h int) time.Time { return time.Date(2026, 1, 1, h, 30, 0, 0, time.UTC) }
+	for _, c := range []struct {
+		mode     string
+		from, to int
+		h        int
+		want     bool
+	}{
+		{"light", 20, 7, 23, false}, {"dark", 20, 7, 12, true},
+		{"auto", 20, 7, 23, true}, {"auto", 20, 7, 3, true}, {"auto", 20, 7, 7, false}, {"auto", 20, 7, 12, false}, {"auto", 20, 7, 20, true},
+		{"auto", 8, 18, 12, true}, {"auto", 8, 18, 18, false}, {"auto", 5, 5, 5, false},
+	} {
+		if got := themeDarkNow(c.mode, c.from, c.to, at(c.h)); got != c.want {
+			t.Errorf("%s %d-%d at %d: got %v want %v", c.mode, c.from, c.to, c.h, got, c.want)
+		}
+	}
+}
+
+func contrast(a, b color.RGBA) float64 {
+	l := func(c color.RGBA) float64 {
+		f := func(v uint8) float64 {
+			x := float64(v) / 255
+			if x <= 0.03928 {
+				return x / 12.92
+			}
+			return math.Pow((x+0.055)/1.055, 2.4)
+		}
+		return 0.2126*f(c.R) + 0.7152*f(c.G) + 0.0722*f(c.B)
+	}
+	x, y := l(a), l(b)
+	if x < y {
+		x, y = y, x
+	}
+	return (x + 0.05) / (y + 0.05)
+}
+
+func TestThemesReadable(t *testing.T) {
+	for name, s := range map[string]surfaces{"light": themeLight, "dark": themeDark} {
+		for _, bg := range []color.RGBA{s.bg, s.tile} {
+			if c := contrast(s.fg, bg); c < 7 {
+				t.Errorf("%s: text on surface %.1f", name, c)
+			}
+			if c := contrast(s.dim, bg); c < 4.5 {
+				t.Errorf("%s: dim text on surface %.1f", name, c)
+			}
+		}
+	}
+	for n, a := range map[string]color.RGBA{"blue": colBlue, "teal": colTeal, "green": colGreen, "purple": colPurple, "neutral": colNeutral, "bad": colBad} {
+		if c := contrast(colWhite, a); c < 4.5 {
+			t.Errorf("white on %s card %.1f", n, c)
+		}
 	}
 }
