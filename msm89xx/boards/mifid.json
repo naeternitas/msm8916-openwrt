@@ -27,8 +27,8 @@
     "luci-app-update-notify",
     "luci-app-led-setup",
     "luci-app-battery",
-    "lcd-dashboard",
-    "luci-app-lcd-dashboard",
+    "ufi-lcd",
+    "luci-app-ufi-lcd",
     "kmod-sound-msm8916-voice",
     "alsa-utils",
     "ufi-voice",
@@ -39,14 +39,15 @@
   ],
   "features": [
     "battery",
-    "lcd",
     "qmi_raw",
     "sim_hotplug",
     "voice"
   ],
+  "cmdline": "earlycon console=ttyMSM0,115200 root=/dev/mmcblk0p14 rootfstype=squashfs rootwait vt.global_cursor_default=0",
   "notes": [
     "misc + recovery, like the other battery boards (no rescue image yet).",
-    "3-SIM battery MiFi; same 4 GB eMMC as the other boards."
+    "3-SIM battery MiFi; same 4 GB eMMC as the other boards.",
+    "The owner's ufi-lcd (packages/ufi-feed) drives the LCD instead of lcd-dashboard; the kernel console stays off it."
   ],
   "gpt": {
     "sectors": 7634944,

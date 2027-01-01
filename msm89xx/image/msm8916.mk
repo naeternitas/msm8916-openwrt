@@ -272,6 +272,7 @@ define Device/generic-mifid
 	$(Device/msm8916)
 	# misc + recovery, like the other battery boards (no rescue image yet).
 	# 3-SIM battery MiFi; same 4 GB eMMC as the other boards.
+	# The owner's ufi-lcd (packages/ufi-feed) drives the LCD instead of lcd-dashboard; the kernel console stays off it.
 	DEVICE_VENDOR := Generic
 	DEVICE_MODEL := HM-MIFIB-V18
 	DEVICE_DTS := msm8916-generic-mifid
@@ -279,13 +280,14 @@ define Device/generic-mifid
 	FILESYSTEMS := squashfs
 	GPT_TOT_SECTORS := 7634944
 	GPT_RECOVERY := 1
+	CMDLINE := "earlycon console=ttyMSM0,115200 root=/dev/mmcblk0p14 rootfstype=squashfs rootwait vt.global_cursor_default=0"
 	DEVICE_PACKAGES := msm89xx-scripts wpad-basic-wolfssl rmtfs uci-usb-gadget \
 		block-mount f2fs-tools tar msm-firmware-dumper reboot-edl \
 		qcom-carrier-autocfg 464xlat kmod-nat46 diag-efs diag-logtool \
 		msm89xx-firmware-upgrade luci-app-update-notify luci-app-led-setup \
-		luci-app-battery lcd-dashboard luci-app-lcd-dashboard \
-		kmod-sound-msm8916-voice alsa-utils ufi-voice ufi-voice-asterisk qmi-raw \
-		luci-app-ufi-voice wcn36xx-mifid
+		luci-app-battery ufi-lcd luci-app-ufi-lcd kmod-sound-msm8916-voice \
+		alsa-utils ufi-voice ufi-voice-asterisk qmi-raw luci-app-ufi-voice \
+		wcn36xx-mifid
 endef
 TARGET_DEVICES += generic-mifid
 
